@@ -1,0 +1,233 @@
+name: Monthly FFmpeg update
+
+on:
+  schedule:
+    - cron: '17 6 2 * *'
+  workflow_dispatch:
+    inputs:
+      month:
+        description: UTC month to select (YYYY-MM); defaults to the previous month
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: monthly-ffmpeg-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Discover, build, and propose update
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select UTC month
+        id: month
+        shell: pwsh
+        env:
+          REQUESTED_MONTH: ${{ inputs.month }}
+        run: |
+          $month = $env:REQUESTED_MONTH
+          if ([string]::IsNullOrWhiteSpace($month)) {
+              $month = [DateTime]::UtcNow.AddMonths(-1).ToString('yyyy-MM')
+          }
+          if ($month -notmatch '^\d{4}-(0[1-9]|1[0-2])$') {
+              throw "Invalid UTC month '$month'."
+          }
+          "value=$month" >> $env:GITHUB_OUTPUT
+
+      - name: Discover monthly candidate
+        id: discover
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          ./scripts/Get-MonthlyRelease.ps1
+          -Month '${{ steps.month.outputs.value }}'
+          -OutputPath ./artifacts/monthly-candidate.json
+
+      - name: Upload discovery report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monthly-discovery-${{ steps.month.outputs.value }}
+          path: artifacts/monthly-candidate.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Report blocked discovery
+        if: steps.discover.outcome == 'failure'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $title = 'Monthly FFmpeg update blocked'
+          $report = if (Test-Path -LiteralPath ./artifacts/monthly-candidate.json) {
+              Get-Content -LiteralPath ./artifacts/monthly-candidate.json -Raw
+          } else {
+              '{"Status":"Blocked","Code":"DiscoveryFailedWithoutReport"}'
+          }
+          $body = @"
+          The monthly FFmpeg update for `${{ steps.month.outputs.value }}` could not produce a releasable candidate.
+
+          ```json
+          $report
+          ```
+
+          Workflow: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID
+          "@
+          $issueNumber = gh issue list --state open --search "$title in:title" --json number --jq '.[0].number'
+          if ([string]::IsNullOrWhiteSpace($issueNumber)) {
+              gh issue create --title $title --body $body
+          } else {
+              gh issue comment $issueNumber --body $body
+          }
+          throw 'Monthly discovery failed; see the discovery artifact and blocker issue.'
+
+      - name: Detect no-op candidate
+        id: changes
+        shell: pwsh
+        run: |
+          $candidate = Get-Content -LiteralPath ./artifacts/monthly-candidate.json -Raw | ConvertFrom-Json
+          $current = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
+          $needed = $current.release.tag -ne $candidate.ReleaseTag -or $current.autoGenVersion -ne $candidate.FFmpegAutoGen
+          "needed=$($needed.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Create source evidence bundle
+        if: steps.changes.outputs.needed == 'true'
+        id: source_bundle
+        shell: pwsh
+        run: |
+          $result = ./scripts/New-FFmpegSourceBundle.ps1 -CandidatePath ./artifacts/monthly-candidate.json
+          "path=$($result.Bundle)" >> $env:GITHUB_OUTPUT
+          "sha256=$($result.Sha256)" >> $env:GITHUB_OUTPUT
+
+      - name: Advance synchronized versions
+        if: steps.changes.outputs.needed == 'true'
+        id: version
+        shell: pwsh
+        run: |
+          $result = ./scripts/Set-MonthlyVersion.ps1 -CandidatePath ./artifacts/monthly-candidate.json
+          "previous=$($result.PreviousVersion)" >> $env:GITHUB_OUTPUT
+          "current=$($result.PackageVersion)" >> $env:GITHUB_OUTPUT
+
+      - name: Update documentation
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: >-
+          ./scripts/Set-MonthlyDocumentation.ps1
+          -CandidatePath ./artifacts/monthly-candidate.json
+          -PreviousVersion '${{ steps.version.outputs.previous }}'
+          -PackageVersion '${{ steps.version.outputs.current }}'
+
+      - name: Update immutable source manifest
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: >-
+          ./scripts/Set-MonthlySources.ps1
+          -CandidatePath ./artifacts/monthly-candidate.json
+          -SourceBundlePath '${{ steps.source_bundle.outputs.path }}'
+          -Force
+
+      - name: Stage verified FFmpeg assets
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: ./scripts/Download-Sources.ps1
+
+      - name: Pack packages
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: dotnet pack ./Joshooaj.FFmpeg.sln -c Release -o ./artifacts/monthly-pack
+
+      - name: Validate packages
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: >-
+          ./scripts/Test-NuGetPackages.ps1
+          -PackagePath ./artifacts/monthly-pack
+          -Strict
+          -JsonReportPath ./artifacts/monthly-pack/validation-report.json
+
+      - name: Test LGPL consumer
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: >-
+          ./scripts/Test-ConsumerPackage.ps1
+          -PackagePath ./artifacts/monthly-pack
+          -PackageId Joshooaj.FFmpeg.AutoGen
+          -PackageVersion '${{ steps.version.outputs.current }}'
+          -RuntimeIdentifier linux-x64
+          -LicenseFamily LGPL
+
+      - name: Test GPL consumer
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        run: >-
+          ./scripts/Test-ConsumerPackage.ps1
+          -PackagePath ./artifacts/monthly-pack
+          -PackageId Joshooaj.FFmpeg.AutoGen.GPL
+          -PackageVersion '${{ steps.version.outputs.current }}'
+          -RuntimeIdentifier linux-x64
+          -LicenseFamily GPL
+
+      - name: Upload validated candidate
+        if: steps.changes.outputs.needed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: monthly-candidate-${{ steps.month.outputs.value }}
+          path: |
+            artifacts/monthly-candidate.json
+            artifacts/monthly-pack/*.nupkg
+            artifacts/monthly-pack/validation-report.json
+            ${{ steps.source_bundle.outputs.path }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Create or update monthly pull request
+        if: steps.changes.outputs.needed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_MONTH: ${{ steps.month.outputs.value }}
+        run: |
+          $candidate = Get-Content -LiteralPath ./artifacts/monthly-candidate.json -Raw | ConvertFrom-Json
+          $branch = "automation/ffmpeg-$($env:UPDATE_MONTH)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C $branch
+          git add -- Directory.Build.props Directory.Packages.props README.md PLAN.md assets/sources.json
+          git commit -m "Update FFmpeg for $($env:UPDATE_MONTH)"
+          git fetch origin $branch 2>$null
+          git push --force-with-lease origin "HEAD:refs/heads/$branch"
+
+          $title = "Update FFmpeg for $($env:UPDATE_MONTH)"
+          $body = @"
+          Updates the package family to `${{ steps.version.outputs.current }}` using the final BtbN autobuild selected for `$($env:UPDATE_MONTH)`.
+
+          - BtbN release: `$($candidate.ReleaseTag)`
+          - FFmpeg commit: `$($candidate.FFmpegCommit)`
+          - Source evidence SHA-256: `${{ steps.source_bundle.outputs.sha256 }}`
+          - Package and Linux x64 LGPL/GPL consumer validation completed in this workflow
+          - The complete four-RID consumer matrix is dispatched after this PR is created
+          "@
+          $pullRequest = gh pr list --head $branch --state open --json number --jq '.[0].number'
+          if ([string]::IsNullOrWhiteSpace($pullRequest)) {
+              gh pr create --base main --head $branch --title $title --body $body
+          } else {
+              gh pr edit $pullRequest --title $title --body $body
+          }
+          gh workflow run ci.yml --ref $branch

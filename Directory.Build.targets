@@ -1,0 +1,10 @@
+<Project>
+  <!-- NuGet queries this target only when converting a ProjectReference into a package dependency. -->
+  <Target Name="SetExactPackageVersionForProjectReference"
+          BeforeTargets="_GetProjectVersion"
+          Condition="$([System.String]::Copy('$(PackageId)').StartsWith('Joshooaj.FFmpeg.'))">
+    <PropertyGroup>
+      <PackageVersion>[$(Version)]</PackageVersion>
+    </PropertyGroup>
+  </Target>
+</Project>

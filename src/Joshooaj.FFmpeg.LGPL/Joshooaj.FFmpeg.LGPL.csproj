@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.Build.NoTargets/1.0.85">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Joshooaj.FFmpeg.LGPL</PackageId>
+    <Authors>Joshooaj</Authors>
+    <Description>Cross-platform entry package for LGPL FFmpeg shared libraries on supported Linux and Windows platforms.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>ffmpeg;nuget;native;rid;lgpl</PackageTags>
+    <NoWarn>$(NoWarn);NU5100;NU5104</NoWarn>
+    <PackProjectOutputGroupOutput>false</PackProjectOutputGroupOutput>
+    <DisableSourceLink>true</DisableSourceLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="buildTransitive/Joshooaj.FFmpeg.LGPL.targets" Pack="true" PackagePath="buildTransitive" />
+    <None Include="../Joshooaj.FFmpeg.LGPL.linux-x64/LICENSE" Pack="true" PackagePath="buildTransitive" />
+    <None Include="_._" Pack="true" PackagePath="lib/netstandard2.0/" />
+    <None Include="../../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Joshooaj.FFmpeg.LGPL.linux-arm64/Joshooaj.FFmpeg.LGPL.linux-arm64.csproj" />
+    <ProjectReference Include="../Joshooaj.FFmpeg.LGPL.linux-x64/Joshooaj.FFmpeg.LGPL.linux-x64.csproj" />
+    <ProjectReference Include="../Joshooaj.FFmpeg.LGPL.win-arm64/Joshooaj.FFmpeg.LGPL.win-arm64.csproj" />
+    <ProjectReference Include="../Joshooaj.FFmpeg.LGPL.win-x64/Joshooaj.FFmpeg.LGPL.win-x64.csproj" />
+  </ItemGroup>
+</Project>

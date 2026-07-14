@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.Build.NoTargets/1.0.85">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Joshooaj.FFmpeg.AutoGen.GPL</PackageId>
+    <Authors>Joshooaj</Authors>
+    <Description>FFmpeg.AutoGen with automatic native library setup and GPL FFmpeg shared libraries for supported Linux and Windows platforms.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>ffmpeg;nuget;native;rid;autogen;gpl</PackageTags>
+    <NoWarn>$(NoWarn);NU5100;NU5104</NoWarn>
+    <PackProjectOutputGroupOutput>false</PackProjectOutputGroupOutput>
+    <DisableSourceLink>true</DisableSourceLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="buildTransitive/Joshooaj.FFmpeg.AutoGen.GPL.targets" Pack="true" PackagePath="buildTransitive" />
+    <None Include="buildTransitive/Joshooaj.FFmpeg.AutoGen.Bootstrap.cs" Pack="true" PackagePath="buildTransitive" />
+    <None Include="_._" Pack="true" PackagePath="lib/netstandard2.0/" />
+    <None Include="../../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FFmpeg.AutoGen" />
+    <ProjectReference Include="../Joshooaj.FFmpeg.GPL/Joshooaj.FFmpeg.GPL.csproj" />
+  </ItemGroup>
+</Project>

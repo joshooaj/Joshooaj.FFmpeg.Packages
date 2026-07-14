@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1001,
+    "tag_name": "autobuild-2026-06-29-12-00",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-06-29T14:00:00Z",
+    "assets": []
+  },
+  {
+    "id": 1002,
+    "tag_name": "autobuild-2026-06-30-12-00",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-06-30T14:00:00Z",
+    "assets": [
+      { "id": 1, "name": "ffmpeg-n8.1-20260630-linux64-lgpl-shared-8.1.tar.xz", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-linux64-lgpl-shared-8.1.tar.xz" },
+      { "id": 2, "name": "ffmpeg-n8.1-20260630-linux64-gpl-shared-8.1.tar.xz", "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-linux64-gpl-shared-8.1.tar.xz" },
+      { "id": 3, "name": "ffmpeg-n8.1-20260630-linuxarm64-lgpl-shared-8.1.tar.xz", "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-linuxarm64-lgpl-shared-8.1.tar.xz" },
+      { "id": 4, "name": "ffmpeg-n8.1-20260630-linuxarm64-gpl-shared-8.1.tar.xz", "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-linuxarm64-gpl-shared-8.1.tar.xz" },
+      { "id": 5, "name": "ffmpeg-n8.1-20260630-win64-lgpl-shared-8.1.zip", "digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-win64-lgpl-shared-8.1.zip" },
+      { "id": 6, "name": "ffmpeg-n8.1-20260630-win64-gpl-shared-8.1.zip", "digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-win64-gpl-shared-8.1.zip" },
+      { "id": 7, "name": "ffmpeg-n8.1-20260630-winarm64-lgpl-shared-8.1.zip", "digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-winarm64-lgpl-shared-8.1.zip" },
+      { "id": 8, "name": "ffmpeg-n8.1-20260630-winarm64-gpl-shared-8.1.zip", "digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888", "browser_download_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-12-00/ffmpeg-n8.1-20260630-winarm64-gpl-shared-8.1.zip" }
+    ]
+  },
+  {
+    "id": 1003,
+    "tag_name": "autobuild-2026-07-01-12-00",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-07-01T14:00:00Z",
+    "assets": []
+  }
+]

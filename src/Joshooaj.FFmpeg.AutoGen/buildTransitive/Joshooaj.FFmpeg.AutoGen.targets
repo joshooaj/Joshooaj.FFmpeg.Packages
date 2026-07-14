@@ -1,0 +1,11 @@
+<Project>
+  <Target Name="_JoshooajFFmpegAutoGenAddBootstrap"
+          BeforeTargets="CoreCompile"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <ItemGroup>
+      <Compile Include="$(MSBuildThisFileDirectory)Joshooaj.FFmpeg.AutoGen.Bootstrap.cs"
+               Link="$(IntermediateOutputPath)Joshooaj.FFmpeg.AutoGen.Bootstrap.cs"
+               Visible="false" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.Build.NoTargets/1.0.85">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>Joshooaj.FFmpeg.GPL.linux-arm64</PackageId>
+    <Authors>Joshooaj</Authors>
+    <Description>GPL FFmpeg shared libraries for linux-arm64, packaged as NuGet native runtime assets.</Description>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/joshooaj/Joshooaj.FFmpeg.Packages</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>ffmpeg;nuget;native;rid;msbuild;gpl;linux-arm64</PackageTags>
+    <NoWarn>$(NoWarn);NU5100;NU5104</NoWarn>
+    <PackProjectOutputGroupOutput>false</PackProjectOutputGroupOutput>
+    <DisableSourceLink>true</DisableSourceLink>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="runtimes/linux-arm64/native/*"                  Pack="true" PackagePath="runtimes/linux-arm64/native" />
+    <None Include="LICENSE"                                        Pack="true" PackagePath="" />
+    <None Include="_._"                                            Pack="true" PackagePath="lib/netstandard2.0/" />
+    <None Include="../../README.md"                                Pack="true" PackagePath="" />
+  </ItemGroup>
+</Project>

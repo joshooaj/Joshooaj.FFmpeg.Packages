@@ -1,0 +1,333 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact package-family version to publish
+        required: true
+        type: string
+      monthly_run_id:
+        description: Monthly update workflow run containing the candidate evidence
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Rebuild and validate release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      commit_sha: ${{ steps.release.outputs.commit_sha }}
+      package_version: ${{ steps.release.outputs.version }}
+      source_bundle_name: ${{ steps.release.outputs.source_bundle_name }}
+      source_bundle_sha256: ${{ steps.release.outputs.source_bundle_sha256 }}
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: main
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate release identity
+        id: release
+        shell: pwsh
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:REQUESTED_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+              throw "Version '$env:REQUESTED_VERSION' must use major.minor.patch format."
+          }
+          [xml]$properties = Get-Content -LiteralPath ./Directory.Build.props -Raw
+          $packageVersion = [string]$properties.Project.PropertyGroup.Version
+          if ($packageVersion -ne $env:REQUESTED_VERSION) {
+              throw "Requested version '$env:REQUESTED_VERSION' does not match main version '$packageVersion'."
+          }
+          $sources = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
+          if ($null -eq $sources.sourceBundle -or [string]::IsNullOrWhiteSpace($sources.sourceBundle.fileName)) {
+              throw 'assets/sources.json does not identify a source evidence bundle.'
+          }
+          "commit_sha=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+          "version=$packageVersion" >> $env:GITHUB_OUTPUT
+          "source_bundle_name=$($sources.sourceBundle.fileName)" >> $env:GITHUB_OUTPUT
+          "source_bundle_sha256=$($sources.sourceBundle.sha256)" >> $env:GITHUB_OUTPUT
+
+      - name: Stage verified FFmpeg assets
+        shell: pwsh
+        run: ./scripts/Download-Sources.ps1
+
+      - name: Pack packages
+        shell: pwsh
+        run: dotnet pack ./Joshooaj.FFmpeg.sln -c Release -o ./artifacts/release
+
+      - name: Validate packages
+        shell: pwsh
+        run: >-
+          ./scripts/Test-NuGetPackages.ps1
+          -PackagePath ./artifacts/release
+          -Strict
+          -JsonReportPath ./artifacts/release/validation-report.json
+
+      - name: Upload rebuilt packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-packages-${{ steps.release.outputs.version }}
+          path: |
+            artifacts/release/*.nupkg
+            artifacts/release/validation-report.json
+          if-no-files-found: error
+          retention-days: 90
+
+  consumers:
+    name: Release consumer (${{ matrix.rid }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            rid: linux-x64
+          - runner: ubuntu-24.04-arm
+            rid: linux-arm64
+          - runner: windows-2025
+            rid: win-x64
+          - runner: windows-11-arm
+            rid: win-arm64
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download rebuilt packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-packages-${{ needs.prepare.outputs.package_version }}
+          path: artifacts/release
+
+      - name: Test LGPL consumer
+        shell: pwsh
+        run: >-
+          ./scripts/Test-ConsumerPackage.ps1
+          -PackagePath ./artifacts/release
+          -PackageId Joshooaj.FFmpeg.AutoGen
+          -PackageVersion '${{ needs.prepare.outputs.package_version }}'
+          -RuntimeIdentifier ${{ matrix.rid }}
+          -LicenseFamily LGPL
+
+      - name: Test GPL consumer
+        shell: pwsh
+        run: >-
+          ./scripts/Test-ConsumerPackage.ps1
+          -PackagePath ./artifacts/release
+          -PackageId Joshooaj.FFmpeg.AutoGen.GPL
+          -PackageVersion '${{ needs.prepare.outputs.package_version }}'
+          -RuntimeIdentifier ${{ matrix.rid }}
+          -LicenseFamily GPL
+
+  publish:
+    name: Publish NuGet and GitHub release
+    needs:
+      - prepare
+      - consumers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: nuget-production
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Check out validated main commit
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download rebuilt packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-packages-${{ needs.prepare.outputs.package_version }}
+          path: artifacts/release
+
+      - name: Download monthly candidate evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: monthly-candidate-*
+          path: artifacts/monthly
+          merge-multiple: true
+          run-id: ${{ inputs.monthly_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify release inputs
+        id: verify
+        shell: pwsh
+        env:
+          EXPECTED_BUNDLE: ${{ needs.prepare.outputs.source_bundle_name }}
+          EXPECTED_BUNDLE_SHA256: ${{ needs.prepare.outputs.source_bundle_sha256 }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:NUGET_USER)) {
+              throw "The nuget-production environment must define the NUGET_USER variable."
+          }
+            $bundles = @(Get-ChildItem -LiteralPath ./artifacts/monthly -Filter $env:EXPECTED_BUNDLE -File -Recurse)
+            if ($bundles.Count -ne 1) {
+              throw "Expected exactly one source evidence bundle named '$env:EXPECTED_BUNDLE', actual $($bundles.Count)."
+            }
+            $bundle = $bundles[0]
+          $actualHash = (Get-FileHash -LiteralPath $bundle.FullName -Algorithm SHA256).Hash
+          if ($actualHash -ne $env:EXPECTED_BUNDLE_SHA256) {
+              throw "Source evidence hash '$actualHash' does not match manifest hash '$env:EXPECTED_BUNDLE_SHA256'."
+          }
+          $sources = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
+          $candidate = Get-Content -LiteralPath ./artifacts/monthly/monthly-candidate.json -Raw | ConvertFrom-Json
+          if ($candidate.Status -ne 'Ready' -or
+              $candidate.ReleaseTag -ne $sources.release.tag -or
+              $candidate.FFmpegCommit -ne $sources.ffmpeg.commit -or
+              $candidate.BtbNCommit -ne $sources.release.commit) {
+              throw 'Monthly candidate provenance does not match assets/sources.json.'
+          }
+          $expectedIds = @(
+              'Joshooaj.FFmpeg.LGPL.linux-x64',
+              'Joshooaj.FFmpeg.LGPL.linux-arm64',
+              'Joshooaj.FFmpeg.LGPL.win-x64',
+              'Joshooaj.FFmpeg.LGPL.win-arm64',
+              'Joshooaj.FFmpeg.GPL.linux-x64',
+              'Joshooaj.FFmpeg.GPL.linux-arm64',
+              'Joshooaj.FFmpeg.GPL.win-x64',
+              'Joshooaj.FFmpeg.GPL.win-arm64',
+              'Joshooaj.FFmpeg.LGPL',
+              'Joshooaj.FFmpeg.GPL',
+              'Joshooaj.FFmpeg.AutoGen',
+              'Joshooaj.FFmpeg.AutoGen.GPL'
+          )
+          foreach ($packageId in $expectedIds) {
+              $packagePath = Join-Path ./artifacts/release "$packageId.$env:PACKAGE_VERSION.nupkg"
+              if (-not (Test-Path -LiteralPath $packagePath -PathType Leaf)) {
+                  throw "Expected release package is missing: '$packagePath'."
+              }
+          }
+          $unexpectedPackages = @(Get-ChildItem ./artifacts/release -Filter *.nupkg | Where-Object Name -NotIn ($expectedIds | ForEach-Object { "$($_).$env:PACKAGE_VERSION.nupkg" }))
+          if ($unexpectedPackages.Count -gt 0) {
+              throw "Unexpected release packages: $($unexpectedPackages.Name -join ', ')."
+          }
+            "source_bundle_path=$($bundle.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Authenticate to NuGet.org
+        id: nuget
+        uses: NuGet/login@ebc737b6fc418a6ca0073cf116ec8dc156d8b81e # v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Publish packages in dependency order
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          $packageIds = @(
+              'Joshooaj.FFmpeg.LGPL.linux-x64',
+              'Joshooaj.FFmpeg.LGPL.linux-arm64',
+              'Joshooaj.FFmpeg.LGPL.win-x64',
+              'Joshooaj.FFmpeg.LGPL.win-arm64',
+              'Joshooaj.FFmpeg.GPL.linux-x64',
+              'Joshooaj.FFmpeg.GPL.linux-arm64',
+              'Joshooaj.FFmpeg.GPL.win-x64',
+              'Joshooaj.FFmpeg.GPL.win-arm64',
+              'Joshooaj.FFmpeg.LGPL',
+              'Joshooaj.FFmpeg.GPL',
+              'Joshooaj.FFmpeg.AutoGen',
+              'Joshooaj.FFmpeg.AutoGen.GPL'
+          )
+          foreach ($packageId in $packageIds) {
+              dotnet nuget push "./artifacts/release/$packageId.$env:PACKAGE_VERSION.nupkg" `
+                  --api-key $env:NUGET_API_KEY `
+                  --source https://www.nuget.org/api/v2/package `
+                  --skip-duplicate
+              if ($LASTEXITCODE -ne 0) {
+                  throw "Publishing '$packageId' failed with exit code $LASTEXITCODE."
+              }
+          }
+
+      - name: Verify NuGet.org publication
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          $packageIds = @(
+              'Joshooaj.FFmpeg.LGPL.linux-x64',
+              'Joshooaj.FFmpeg.LGPL.linux-arm64',
+              'Joshooaj.FFmpeg.LGPL.win-x64',
+              'Joshooaj.FFmpeg.LGPL.win-arm64',
+              'Joshooaj.FFmpeg.GPL.linux-x64',
+              'Joshooaj.FFmpeg.GPL.linux-arm64',
+              'Joshooaj.FFmpeg.GPL.win-x64',
+              'Joshooaj.FFmpeg.GPL.win-arm64',
+              'Joshooaj.FFmpeg.LGPL',
+              'Joshooaj.FFmpeg.GPL',
+              'Joshooaj.FFmpeg.AutoGen',
+              'Joshooaj.FFmpeg.AutoGen.GPL'
+          )
+          foreach ($packageId in $packageIds) {
+              $lowerId = $packageId.ToLowerInvariant()
+              $url = "https://api.nuget.org/v3-flatcontainer/$lowerId/$env:PACKAGE_VERSION/$lowerId.$env:PACKAGE_VERSION.nupkg"
+              curl --fail --silent --show-error --head --retry 18 --retry-delay 10 --retry-all-errors $url
+              if ($LASTEXITCODE -ne 0) {
+                  throw "NuGet.org did not expose '$packageId' version '$env:PACKAGE_VERSION'."
+              }
+          }
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+          SOURCE_BUNDLE_PATH: ${{ steps.verify.outputs.source_bundle_path }}
+        run: |
+          $tag = "v$env:PACKAGE_VERSION"
+          if (git ls-remote --exit-code --tags origin "refs/tags/$tag") {
+              throw "Git tag '$tag' already exists."
+          }
+          $notes = @"
+          Publishes all 12 Joshooaj.FFmpeg package-family members at version `$env:PACKAGE_VERSION`.
+
+          The attached source archive is provenance evidence for the selected FFmpeg and BtbN revisions. See its README and provenance inventory for scope and limitations.
+          "@
+            $releaseAssets = @(
+              @(Get-ChildItem -LiteralPath ./artifacts/release -Filter *.nupkg | Sort-Object Name).FullName
+              (Resolve-Path -LiteralPath ./artifacts/release/validation-report.json).Path
+              $env:SOURCE_BUNDLE_PATH
+              (Resolve-Path -LiteralPath ./artifacts/monthly/monthly-candidate.json).Path
+              (Resolve-Path -LiteralPath ./assets/sources.json).Path
+            )
+            gh release create $tag @releaseAssets `
+              --target '${{ needs.prepare.outputs.commit_sha }}' `
+              --title "Joshooaj.FFmpeg.Packages $env:PACKAGE_VERSION" `
+              --notes $notes

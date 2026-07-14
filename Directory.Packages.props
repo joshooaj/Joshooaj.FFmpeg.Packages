@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageVersion Include="FFmpeg.AutoGen" Version="[8.1.0]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.GPL" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.GPL.linux-arm64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.GPL.linux-x64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.GPL.win-arm64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.GPL.win-x64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.LGPL" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.LGPL.linux-arm64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.LGPL.linux-x64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.LGPL.win-arm64" Version="[8.1.2]" />
+        <PackageVersion Include="Joshooaj.FFmpeg.LGPL.win-x64" Version="[8.1.2]" />
+    </ItemGroup>
+
+</Project>
