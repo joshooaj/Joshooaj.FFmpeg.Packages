@@ -11,6 +11,11 @@ on:
         description: Optional monthly update workflow run id used for provenance artifacts
         required: false
         type: string
+      allow_bootstrap_source_bundle:
+        description: Allow first-release bootstrap to continue when regenerating source bundle without monthly candidate artifact
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -194,11 +199,14 @@ jobs:
           EXPECTED_BUNDLE_SHA256: ${{ needs.prepare.outputs.source_bundle_sha256 }}
           NUGET_USER: ${{ vars.NUGET_USER }}
           PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+          ALLOW_BOOTSTRAP_SOURCE_BUNDLE: ${{ inputs.allow_bootstrap_source_bundle }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:NUGET_USER)) {
               throw "The nuget-production environment must define the NUGET_USER variable."
           }
             $sources = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
+          $allowBootstrapSourceBundle = $env:ALLOW_BOOTSTRAP_SOURCE_BUNDLE -eq 'true'
+          $generatedBundle = $false
 
             if (-not (Test-Path -LiteralPath ./artifacts/monthly -PathType Container)) {
               New-Item -ItemType Directory -Path ./artifacts/monthly -Force | Out-Null
@@ -251,6 +259,7 @@ jobs:
                 throw "Expected source evidence bundle '$env:EXPECTED_BUNDLE' was not found in monthly artifacts, and local regeneration failed."
               }
               $bundle = Get-Item -LiteralPath $bundlePath
+                $generatedBundle = $true
             } elseif ($bundles.Count -eq 1) {
               $bundle = $bundles[0]
             } else {
@@ -259,7 +268,11 @@ jobs:
 
           $actualHash = (Get-FileHash -LiteralPath $bundle.FullName -Algorithm SHA256).Hash
           if ($actualHash -ne $env:EXPECTED_BUNDLE_SHA256) {
-              throw "Source evidence hash '$actualHash' does not match manifest hash '$env:EXPECTED_BUNDLE_SHA256'."
+                if ($generatedBundle -and $allowBootstrapSourceBundle) {
+                  Write-Warning "Bootstrap override enabled: regenerated source evidence bundle hash '$actualHash' does not match manifest hash '$env:EXPECTED_BUNDLE_SHA256'. Continuing for first-release bootstrap."
+                } else {
+                  throw "Source evidence hash '$actualHash' does not match manifest hash '$env:EXPECTED_BUNDLE_SHA256'."
+                }
           }
 
             $candidate = Get-Content -LiteralPath $candidatePath -Raw | ConvertFrom-Json
