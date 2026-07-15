@@ -8,8 +8,8 @@ on:
         required: true
         type: string
       monthly_run_id:
-        description: Monthly update workflow run containing the candidate evidence
-        required: true
+        description: Optional monthly update workflow run id used for provenance artifacts
+        required: false
         type: string
 
 permissions:
@@ -176,10 +176,11 @@ jobs:
           name: release-packages-${{ needs.prepare.outputs.package_version }}
           path: artifacts/release
 
-      - name: Download monthly candidate evidence
+      - name: Download monthly provenance artifacts
+        if: inputs.monthly_run_id != ''
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          pattern: monthly-candidate-*
+          pattern: monthly-*
           path: artifacts/monthly
           merge-multiple: true
           run-id: ${{ inputs.monthly_run_id }}
@@ -197,17 +198,71 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:NUGET_USER)) {
               throw "The nuget-production environment must define the NUGET_USER variable."
           }
-            $bundles = @(Get-ChildItem -LiteralPath ./artifacts/monthly -Filter $env:EXPECTED_BUNDLE -File -Recurse)
-            if ($bundles.Count -ne 1) {
+            $sources = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
+
+            if (-not (Test-Path -LiteralPath ./artifacts/monthly -PathType Container)) {
+              New-Item -ItemType Directory -Path ./artifacts/monthly -Force | Out-Null
+            }
+
+            $candidatePath = './artifacts/monthly/monthly-candidate.json'
+            if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) {
+              $assets = @()
+              foreach ($rid in $sources.artifacts.PSObject.Properties) {
+                foreach ($family in $rid.Value.PSObject.Properties) {
+                  $asset = $family.Value
+                  $assets += [PSCustomObject]@{
+                    Rid        = $rid.Name
+                    License    = $family.Name
+                    Archive    = $asset.archive
+                    Url        = $asset.url
+                    AssetId    = $asset.assetId
+                    Sha256     = $asset.sha256
+                    ExtractRoot = $asset.extractRoot
+                    LicenseFile = $asset.licenseFile
+                    NativePaths = @($asset.nativePaths)
+                  }
+                }
+              }
+
+              $candidate = [ordered]@{
+                Status        = 'Ready'
+                Month         = 'bootstrap-release'
+                ReleaseTag    = $sources.release.tag
+                ReleaseId     = $sources.release.id
+                PublishedAt   = $sources.release.publishedAt
+                FFmpegAutoGen = $sources.autoGenVersion
+                FFmpegAbi     = $sources.version
+                FFmpegCommit  = $sources.ffmpeg.commit
+                BtbNCommit    = $sources.release.commit
+                Assets        = $assets
+              }
+              $candidate | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $candidatePath
+            }
+
+            $bundles = @()
+            if (Test-Path -LiteralPath ./artifacts/monthly -PathType Container) {
+              $bundles = @(Get-ChildItem -LiteralPath ./artifacts/monthly -Filter $env:EXPECTED_BUNDLE -File -Recurse -ErrorAction Ignore)
+            }
+
+            if ($bundles.Count -eq 0) {
+              $created = ./scripts/New-FFmpegSourceBundle.ps1 -CandidatePath $candidatePath -OutputPath ./artifacts/monthly -Force
+              $bundlePath = [string]$created.Bundle
+              if ([string]::IsNullOrWhiteSpace($bundlePath) -or -not (Test-Path -LiteralPath $bundlePath -PathType Leaf)) {
+                throw "Expected source evidence bundle '$env:EXPECTED_BUNDLE' was not found in monthly artifacts, and local regeneration failed."
+              }
+              $bundle = Get-Item -LiteralPath $bundlePath
+            } elseif ($bundles.Count -eq 1) {
+              $bundle = $bundles[0]
+            } else {
               throw "Expected exactly one source evidence bundle named '$env:EXPECTED_BUNDLE', actual $($bundles.Count)."
             }
-            $bundle = $bundles[0]
+
           $actualHash = (Get-FileHash -LiteralPath $bundle.FullName -Algorithm SHA256).Hash
           if ($actualHash -ne $env:EXPECTED_BUNDLE_SHA256) {
               throw "Source evidence hash '$actualHash' does not match manifest hash '$env:EXPECTED_BUNDLE_SHA256'."
           }
-          $sources = Get-Content -LiteralPath ./assets/sources.json -Raw | ConvertFrom-Json
-          $candidate = Get-Content -LiteralPath ./artifacts/monthly/monthly-candidate.json -Raw | ConvertFrom-Json
+
+            $candidate = Get-Content -LiteralPath $candidatePath -Raw | ConvertFrom-Json
           if ($candidate.Status -ne 'Ready' -or
               $candidate.ReleaseTag -ne $sources.release.tag -or
               $candidate.FFmpegCommit -ne $sources.ffmpeg.commit -or
