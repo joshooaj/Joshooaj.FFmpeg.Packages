@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <None Include="buildTransitive/Joshooaj.FFmpeg.AutoGen.GPL.targets" Pack="true" PackagePath="buildTransitive" />
-    <None Include="buildTransitive/Joshooaj.FFmpeg.AutoGen.Bootstrap.cs" Pack="true" PackagePath="buildTransitive" />
+    <None Include="../buildTransitive/Joshooaj.FFmpeg.AutoGen.Bootstrap.cs" Pack="true" PackagePath="buildTransitive" />
     <None Include="_._" Pack="true" PackagePath="lib/netstandard2.0/" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
   </ItemGroup>
