@@ -490,3 +490,4 @@ $RECYCLE.BIN/
 *.swp
 
 **/runtimes/
+src/**/LICENSE
