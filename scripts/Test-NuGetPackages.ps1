@@ -97,11 +97,23 @@ function Get-ExpectedArchivePath {
     )
 
     $include = $Item.GetAttribute('Include')
-    $packagePath = $Item.GetAttribute('PackagePath').Replace('\', '/').Trim('/')
-    $fileName = [System.IO.Path]::GetFileName($include.Replace('\', '/'))
+    $rawPackagePath = $Item.GetAttribute('PackagePath').Replace('\\', '/')
+    $packagePath = $rawPackagePath.Trim('/')
+    $fileName = [System.IO.Path]::GetFileName($include.Replace('\\', '/'))
 
     if ([string]::IsNullOrWhiteSpace($packagePath)) {
         return $fileName
+    }
+
+    # PackagePath can be a folder (common case) or an explicit destination file path.
+    $packagePathLeaf = [System.IO.Path]::GetFileName($packagePath)
+    $isExplicitFilePath =
+        -not [string]::IsNullOrWhiteSpace($packagePathLeaf) -and
+        $packagePathLeaf.Contains('.') -and
+        -not $rawPackagePath.EndsWith('/')
+
+    if ($isExplicitFilePath) {
+        return $packagePath
     }
 
     return "$packagePath/$fileName"
