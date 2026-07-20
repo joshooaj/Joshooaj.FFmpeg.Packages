@@ -1,5 +1,9 @@
 # Joshooaj.FFmpeg.Packages
 
+[![CI](https://github.com/joshooaj/Joshooaj.FFmpeg.Packages/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joshooaj/Joshooaj.FFmpeg.Packages/actions/workflows/ci.yml)
+[![NuGet Version](https://img.shields.io/nuget/v/Joshooaj.FFmpeg.AutoGen?logo=nuget)](https://www.nuget.org/packages/Joshooaj.FFmpeg.AutoGen/)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Joshooaj.FFmpeg.AutoGen?logo=nuget&label=downloads)](https://www.nuget.org/packages/Joshooaj.FFmpeg.AutoGen/)
+
 Joshooaj.FFmpeg.Packages provides FFmpeg 8.1 shared libraries for .NET applications on Linux and Windows. Most applications need one package reference. Choose an LGPL or GPL native bundle, with or without the `FFmpeg.AutoGen` C# bindings.
 
 Package version `8.1.2` uses `FFmpeg.AutoGen` 8.1.0 and the FFmpeg 8.1 ABI. It selects BtbN autobuild `autobuild-2026-06-30-13-34` and FFmpeg commit `ce3c09c101c83add623774d414a9f9498caf5c25`. Native archives are checksum-pinned in `assets/sources.json`.
