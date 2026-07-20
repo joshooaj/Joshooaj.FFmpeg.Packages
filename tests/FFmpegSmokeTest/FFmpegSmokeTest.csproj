@@ -9,7 +9,7 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildProjectDirectory)/bin/**;$(MSBuildProjectDirectory)/obj/**</DefaultItemExcludes>
     <FFmpegPackageId Condition="'$(FFmpegPackageId)' == ''">Joshooaj.FFmpeg.AutoGen</FFmpegPackageId>
-    <FFmpegPackageVersion Condition="'$(FFmpegPackageVersion)' == ''">8.1.1</FFmpegPackageVersion>
+    <FFmpegPackageVersion Condition="'$(FFmpegPackageVersion)' == ''">8.1.2</FFmpegPackageVersion>
   </PropertyGroup>
 
   <ItemGroup>

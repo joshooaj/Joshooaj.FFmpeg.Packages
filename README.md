@@ -29,7 +29,9 @@ For FFmpeg.AutoGen with GPL libraries:
 <PackageReference Include="Joshooaj.FFmpeg.AutoGen.GPL" Version="8.1.2" />
 ```
 
-The AutoGen packages inject a module initializer into executable .NET projects. It sets `ffmpeg.RootPath` to the current platform's native directory for normal builds, or to the application directory for RID-specific publishes. No loader setup is required on the supported RIDs.
+The AutoGen packages inject a module initializer into executable .NET 5+ projects. It sets `ffmpeg.RootPath` to the current platform's native directory for normal builds, or to the application directory for RID-specific publishes. No loader setup is required on the supported RIDs.
+
+SDK-style `.NET Framework 4.8` executable projects that use `PackageReference` are also supported on `win-x64`. The package copies FFmpeg native DLLs into the build output root so `ffmpeg.RootPath` can remain at its default application directory value. AnyCPU consumers automatically run with `Prefer32Bit=false`; x86 is not supported.
 
 The selected native entry package also copies the applicable FFmpeg license into normal build and publish outputs:
 
@@ -46,6 +48,8 @@ The selected native entry package also copies the applicable FFmpeg license into
 | `win-arm64` | Windows | ARM64 |
 
 macOS and 32-bit platforms are not included.
+
+For `.NET Framework 4.8`, only SDK-style `PackageReference` executable projects on Windows x64 are supported.
 
 ## Every package
 
@@ -105,6 +109,22 @@ dotnet publish -c Release -r linux-x64 --self-contained false
 Use `win-x64`, `win-arm64`, or `linux-arm64` when testing those platforms. A no-RID build keeps all runtime folders under the output's `runtimes/` directory. A RID-specific publish selects the matching native payload and places its libraries in the publish output.
 
 To test GPL, replace `Joshooaj.FFmpeg.AutoGen` with `Joshooaj.FFmpeg.AutoGen.GPL`. To test native-only consumption, reference `Joshooaj.FFmpeg.LGPL` or `Joshooaj.FFmpeg.GPL`; those packages intentionally provide no C# API or AutoGen loader initialization.
+
+For SDK-style `net48` validation on Windows, use:
+
+```powershell
+dotnet new console --name FFmpegSmokeTest.NetFramework
+Set-Location FFmpegSmokeTest.NetFramework
+dotnet add package Joshooaj.FFmpeg.AutoGen --version 8.1.2 --source ../artifacts
+```
+
+Set `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`, `<TargetFramework>net48</TargetFramework>` and run:
+
+```powershell
+dotnet run -c Release
+```
+
+The package keeps `ffmpeg.RootPath` at the application directory and copies FFmpeg DLLs there automatically for supported `.NET Framework` consumers.
 
 ## Build packages locally
 

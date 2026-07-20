@@ -114,12 +114,52 @@ jobs:
           -RuntimeIdentifier ${{ matrix.rid }}
           -LicenseFamily GPL
 
+  netframework-consumers:
+    name: Consumer (net48 win-x64)
+    needs: packages
+    runs-on: windows-2025
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download validated packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: nuget-packages-${{ github.sha }}
+          path: artifacts
+
+      - name: Test LGPL net48 consumer
+        shell: pwsh
+        run: >-
+          ./scripts/Test-NetFrameworkConsumerPackage.ps1
+          -PackagePath ./artifacts
+          -PackageId Joshooaj.FFmpeg.AutoGen
+          -PackageVersion ${{ needs.packages.outputs.package_version }}
+          -LicenseFamily LGPL
+
+      - name: Test GPL net48 consumer
+        shell: pwsh
+        run: >-
+          ./scripts/Test-NetFrameworkConsumerPackage.ps1
+          -PackagePath ./artifacts
+          -PackageId Joshooaj.FFmpeg.AutoGen.GPL
+          -PackageVersion ${{ needs.packages.outputs.package_version }}
+          -LicenseFamily GPL
+
   ci-success:
     name: CI success
     if: always()
     needs:
       - packages
       - consumers
+      - netframework-consumers
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
@@ -127,6 +167,6 @@ jobs:
       - name: Require all CI jobs
         shell: pwsh
         run: |
-          if ('${{ needs.packages.result }}' -ne 'success' -or '${{ needs.consumers.result }}' -ne 'success') {
+          if ('${{ needs.packages.result }}' -ne 'success' -or '${{ needs.consumers.result }}' -ne 'success' -or '${{ needs.netframework-consumers.result }}' -ne 'success') {
               throw 'One or more required CI jobs failed or were cancelled.'
           }
