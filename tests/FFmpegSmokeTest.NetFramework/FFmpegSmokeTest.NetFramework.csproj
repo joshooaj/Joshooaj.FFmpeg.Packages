@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <DefaultItemExcludes>$(DefaultItemExcludes);$(MSBuildProjectDirectory)/bin/**;$(MSBuildProjectDirectory)/obj/**</DefaultItemExcludes>
+    <FFmpegPackageId Condition="'$(FFmpegPackageId)' == ''">Joshooaj.FFmpeg.AutoGen</FFmpegPackageId>
+    <FFmpegPackageVersion Condition="'$(FFmpegPackageVersion)' == ''">8.1.2</FFmpegPackageVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="$(FFmpegPackageId)" Version="$(FFmpegPackageVersion)" />
+  </ItemGroup>
+</Project>

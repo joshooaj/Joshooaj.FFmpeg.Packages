@@ -1,4 +1,44 @@
 <Project>
+  <Target Name="_JoshooajFFmpegAutoGenConfigureNetFramework"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <PropertyGroup Condition="'$(PlatformTarget)' == '' or '$(PlatformTarget)' == 'AnyCPU'">
+      <Prefer32Bit>false</Prefer32Bit>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_JoshooajFFmpegAutoGenValidateNetFrameworkPlatform"
+          BeforeTargets="ResolveReferences"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <Error Condition="'$(PlatformTarget)' == 'x86'"
+           Text="Joshooaj.FFmpeg.AutoGen supports .NET Framework executable consumers only on x64. Set PlatformTarget to x64 or AnyCPU with Prefer32Bit disabled." />
+  </Target>
+
+  <Target Name="_JoshooajFFmpegAutoGenCopyNetFrameworkNativeLibraries"
+          DependsOnTargets="ResolveReferences"
+          BeforeTargets="CopyFilesToOutputDirectory"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
+    <PropertyGroup>
+      <_JoshooajAutoGenPackageVersion>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))))))</_JoshooajAutoGenPackageVersion>
+      <_JoshooajNativePackageId Condition="$([System.String]::Copy('$(MSBuildThisFileName)').EndsWith('.GPL'))">joshooaj.ffmpeg.gpl.win-x64</_JoshooajNativePackageId>
+      <_JoshooajNativePackageId Condition="'$(_JoshooajNativePackageId)' == ''">joshooaj.ffmpeg.lgpl.win-x64</_JoshooajNativePackageId>
+      <_JoshooajNuGetPackageRoot Condition="'$(NuGetPackageRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</_JoshooajNuGetPackageRoot>
+      <_JoshooajNuGetPackageRoot Condition="'$(_JoshooajNuGetPackageRoot)' == ''">$([MSBuild]::EnsureTrailingSlash($([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\'))))</_JoshooajNuGetPackageRoot>
+      <_JoshooajNativePackagePath>$(_JoshooajNuGetPackageRoot)$(_JoshooajNativePackageId)\$(_JoshooajAutoGenPackageVersion)\runtimes\win-x64\native\</_JoshooajNativePackagePath>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_JoshooajFFmpegNetFrameworkNativeLibraries Include="$(_JoshooajNativePackagePath)*.dll" />
+    </ItemGroup>
+
+    <Error Condition="'@(_JoshooajFFmpegNetFrameworkNativeLibraries)' == ''"
+           Text="Joshooaj.FFmpeg.AutoGen could not resolve win-x64 FFmpeg native runtime assets for this .NET Framework executable at '$(_JoshooajNativePackagePath)'. Ensure an SDK-style project uses PackageReference and restore succeeded for the expected Joshooaj.FFmpeg.* win-x64 package version." />
+
+    <Copy SourceFiles="@(_JoshooajFFmpegNetFrameworkNativeLibraries)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="_JoshooajFFmpegAutoGenAddBootstrap"
           BeforeTargets="CoreCompile"
           Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and ('$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe')">
