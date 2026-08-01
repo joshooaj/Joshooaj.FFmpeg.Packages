@@ -79,3 +79,17 @@ There is no dedicated lint command in this repository. Quality gates are package
 - Never accept an asset whose SHA-256 does not match the manifest.
 - Keep LGPL and GPL artifacts distinct.
 - `scripts/Download-Sources.ps1` is the supported staging implementation and must reject checksum mismatches.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for this repo. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default triage label vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout — `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
