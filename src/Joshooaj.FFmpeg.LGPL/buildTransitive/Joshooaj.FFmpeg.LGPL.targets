@@ -1,4 +1,9 @@
 <Project>
+  <PropertyGroup>
+    <CopyFFmpegSource Condition="'$(CopyFFmpegSource)' == ''">false</CopyFFmpegSource>
+    <FFmpegSourceOutputDir Condition="'$(FFmpegSourceOutputDir)' == ''">$(OutDir)ffmpeg-src</FFmpegSourceOutputDir>
+  </PropertyGroup>
+
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)LICENSE"
           Link="licenses/FFmpeg/LICENSE.LGPLv3.txt"
@@ -7,4 +12,17 @@
           CopyToPublishDirectory="PreserveNewest"
           Visible="false" />
   </ItemGroup>
+
+  <Target Name="CopyFFmpegSourceToOutput"
+          AfterTargets="Build"
+          Condition="'$(CopyFFmpegSource)' == 'true'">
+    <PropertyGroup>
+      <_FFmpegSourceTarball>$([System.IO.Directory]::GetFiles($(MSBuildThisFileDirectory), 'ffmpeg-*-src.tar.gz')[0])</_FFmpegSourceTarball>
+    </PropertyGroup>
+    <Error Condition="'$(_FFmpegSourceTarball)' == ''" Text="FFmpeg source tarball not found in '$(MSBuildThisFileDirectory)'. Run Download-Sources.ps1 first." />
+    <MakeDir Directories="$(FFmpegSourceOutputDir)" />
+    <Copy SourceFiles="$(_FFmpegSourceTarball)"
+          DestinationFolder="$(FFmpegSourceOutputDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
 </Project>

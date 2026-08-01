@@ -25,11 +25,17 @@ Path to the source manifest. Defaults to assets/sources.json.
 .PARAMETER Force
 Downloads archives again instead of using valid cached copies.
 
+.PARAMETER SkipSource
+Skips the FFmpeg source acquisition and staging phase.
+
 .EXAMPLE
 ./scripts/Download-Sources.ps1
 
 .EXAMPLE
 ./scripts/Download-Sources.ps1 -Rid linux-x64 -Bundle LGPL -Force
+
+.EXAMPLE
+./scripts/Download-Sources.ps1 -SkipSource
 
 .OUTPUTS
 None.
@@ -52,7 +58,10 @@ param(
     [string]$SourcesPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'assets/sources.json'),
 
     [Parameter()]
-    [switch]$Force
+    [switch]$Force,
+
+    [Parameter()]
+    [switch]$SkipSource
 )
 
 Set-StrictMode -Version Latest
@@ -62,6 +71,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $packagesPath = Join-Path $repoRoot 'Directory.Packages.props'
 $cachePath = Join-Path $repoRoot '.cache/ffmpeg'
 $outputPath = Join-Path $repoRoot 'src'
+$sourceOutputPath = Join-Path $repoRoot 'assets/ffmpeg-src'
 
 function Get-AutoGenVersion {
     [CmdletBinding()]
@@ -219,6 +229,99 @@ function Copy-NativeLibrary {
     }
 }
 
+function Test-GitAvailable {
+    [CmdletBinding()]
+    param()
+
+    $git = Get-Command 'git' -ErrorAction SilentlyContinue
+    if ($null -eq $git) {
+        throw "git is not available on PATH. FFmpeg source acquisition requires git."
+    }
+
+    return $git.Source
+}
+
+function Save-FFmpegSource {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Commit,
+
+        [Parameter(Mandatory)]
+        [string]$Repository,
+
+        [Parameter(Mandatory)]
+        [string]$Sha256,
+
+        [Parameter(Mandatory)]
+        [string]$FFmpegVersion,
+
+        [Parameter(Mandatory)]
+        [string]$DestinationPath,
+
+        [Parameter()]
+        [switch]$ForceDownload
+    )
+
+    $shortCommit = $Commit.Substring(0, 7)
+    $fileName = "ffmpeg-$FFmpegVersion-$shortCommit-src.tar.gz"
+    $archivePath = Join-Path $DestinationPath $fileName
+
+    if ($ForceDownload.IsPresent -and (Test-Path -LiteralPath $archivePath)) {
+        Remove-Item -LiteralPath $archivePath -Force
+    }
+
+    if (-not (Test-Path -LiteralPath $archivePath)) {
+        Write-Verbose "Acquiring FFmpeg source for commit $shortCommit."
+
+        $null = New-Item -ItemType Directory -Path $cachePath -Force
+        $clonePath = Join-Path $cachePath "ffmpeg-src-$Commit"
+
+        try {
+            if (Test-Path -LiteralPath $clonePath) {
+                Remove-Item -LiteralPath $clonePath -Recurse -Force
+            }
+
+            & git clone --filter=blob:none --no-checkout $Repository $clonePath
+            if ($LASTEXITCODE -ne 0) {
+                throw "git clone failed with exit code $LASTEXITCODE."
+            }
+
+            Set-Location $clonePath
+            & git sparse-checkout init
+            & git fetch origin $Commit
+            if ($LASTEXITCODE -ne 0) {
+                throw "git fetch failed with exit code $LASTEXITCODE."
+            }
+            & git checkout $Commit
+            if ($LASTEXITCODE -ne 0) {
+                throw "git checkout failed with exit code $LASTEXITCODE."
+            }
+
+            & git archive --format tar.gz --prefix "ffmpeg-$Commit/" -o $archivePath $Commit
+            if ($LASTEXITCODE -ne 0) {
+                throw "git archive failed with exit code $LASTEXITCODE."
+            }
+        } finally {
+            if (Test-Path -LiteralPath $clonePath) {
+                Remove-Item -LiteralPath $clonePath -Recurse -Force
+            }
+            Set-Location $PSScriptRoot
+        }
+    } else {
+        Write-Verbose "Using cached FFmpeg source archive '$archivePath'."
+    }
+
+    $actualSha256 = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
+    if ($actualSha256 -ne $Sha256) {
+        Remove-Item -LiteralPath $archivePath -Force
+        throw "Checksum mismatch for FFmpeg source archive '$archivePath'. Expected $Sha256, actual $actualSha256. The invalid cached file was removed."
+    }
+
+    Write-Verbose "FFmpeg source archive verified: $fileName"
+    return $fileName
+}
+
 $sources = Get-Content -LiteralPath $SourcesPath -Raw | ConvertFrom-Json
 $autoGenVersion = Get-AutoGenVersion -Path $packagesPath
 $expectedFFmpegVersion = "$($autoGenVersion.Major).$($autoGenVersion.Minor)"
@@ -280,4 +383,36 @@ foreach ($runtimeIdentifier in $Rid) {
 
         Write-Verbose "Staged $runtimeIdentifier/$licenseBundle in '$nativeDestination'."
     }
+}
+
+if (-not $SkipSource.IsPresent) {
+    if (-not $PSCmdlet.ShouldProcess('FFmpeg source', 'Acquire, verify, and stage FFmpeg source archives')) {
+        return
+    }
+
+    Write-Verbose 'Starting FFmpeg source acquisition.'
+
+    $gitPath = Test-GitAvailable
+    Write-Verbose "Using git from '$gitPath'."
+
+    $null = New-Item -ItemType Directory -Path $sourceOutputPath -Force
+
+    if ($null -eq $sources.PSObject.Properties['sourceCommits']) {
+        throw "sources.json does not define 'sourceCommits'. Run the source schema update first."
+    }
+
+    $processedCommits = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($commitEntry in $sources.sourceCommits.PSObject.Properties) {
+        $commit = $commitEntry.Name
+        $sourceUrl = $commitEntry.Value.url
+        $sourceSha256 = $commitEntry.Value.sha256
+
+        if (-not $processedCommits.Add($commit)) {
+            continue
+        }
+
+        $fileName = Save-FFmpegSource -Commit $commit -Repository $sources.ffmpeg.repository -Sha256 $sourceSha256 -FFmpegVersion $sources.version -DestinationPath $sourceOutputPath -ForceDownload:$Force
+    }
+
+    Write-Verbose "FFmpeg source acquisition complete. Archives staged in '$sourceOutputPath'."
 }

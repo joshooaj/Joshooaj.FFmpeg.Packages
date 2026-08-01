@@ -17,6 +17,7 @@
   <ItemGroup>
     <None Include="buildTransitive/Joshooaj.FFmpeg.GPL.targets" Pack="true" PackagePath="buildTransitive" />
     <None Include="../Joshooaj.FFmpeg.GPL.linux-x64/LICENSE" Pack="true" PackagePath="buildTransitive" />
+    <None Include="../../assets/ffmpeg-src/ffmpeg-*-src.tar.gz" Pack="true" PackagePath="buildTransitive" />
     <None Include="_._" Pack="true" PackagePath="lib/netstandard2.0/" />
     <None Include="../../README.md" Pack="true" PackagePath="" />
   </ItemGroup>

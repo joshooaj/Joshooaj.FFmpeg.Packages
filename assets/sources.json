@@ -13,6 +13,12 @@
     "repository": "https://github.com/FFmpeg/FFmpeg",
     "commit": "ce3c09c101c83add623774d414a9f9498caf5c25"
   },
+  "sourceCommits": {
+    "ce3c09c101c83add623774d414a9f9498caf5c25": {
+      "url": "https://github.com/FFmpeg/FFmpeg/archive/ce3c09c101c83add623774d414a9f9498caf5c25.tar.gz",
+      "sha256": "59a78588f93302c9d30fff40949a34ea895d1168e43bf97d167777b612e56772"
+    }
+  },
   "autoGenVersion": "8.1.0",
   "sourceBundle": {
     "fileName": "ffmpeg-8.1-ce3c09c101c8-autobuild-2026-06-30-13-34.zip",
@@ -25,6 +31,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-linux64-lgpl-shared-8.1.tar.xz",
         "assetId": 462189632,
         "sha256": "bc60572d89533c7987e7cfbb654eba4d35122a77885c6938483dd7ef8219cde9",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-linux64-lgpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -37,6 +44,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-linux64-gpl-shared-8.1.tar.xz",
         "assetId": 462189618,
         "sha256": "23f5d4c8e6fdc24fbbfcbbb8e83a727154f1ef70830b108ac7fd131856777405",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-linux64-gpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -51,6 +59,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-linuxarm64-lgpl-shared-8.1.tar.xz",
         "assetId": 462189743,
         "sha256": "08a9639de779e0d024af5190ad4d0463c6c91b42ba79f00a51359fb4645e8ce7",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-linuxarm64-lgpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -63,6 +72,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-linuxarm64-gpl-shared-8.1.tar.xz",
         "assetId": 462189729,
         "sha256": "a48d0d9b10020105faf4c654036ba469cde0f218ba2113aace7b4eb3ffc2ae80",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-linuxarm64-gpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -77,6 +87,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-win64-lgpl-shared-8.1.zip",
         "assetId": 462189263,
         "sha256": "27bcaf58b5140171dfe838a0b365d12c60607d71fc168424456410bad6a834da",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-win64-lgpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -88,6 +99,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-win64-gpl-shared-8.1.zip",
         "assetId": 462189254,
         "sha256": "ec51253085a831b517e68cb7a1e46d13fcc8324f5e61ac0b3fd73c56af41ca21",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-win64-gpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -101,6 +113,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-winarm64-lgpl-shared-8.1.zip",
         "assetId": 462189352,
         "sha256": "78e601aa0583e7e865dc20764ecb3e45e5429a2671c1f12376ca095b1753bd83",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-winarm64-lgpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [
@@ -112,6 +125,7 @@
         "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-06-30-13-34/ffmpeg-n8.1.2-21-gce3c09c101-winarm64-gpl-shared-8.1.zip",
         "assetId": 462189319,
         "sha256": "0c190175030d0c665ead685978d51b404521721681170cf00c3014b45e32ce93",
+        "sourceCommit": "ce3c09c101c83add623774d414a9f9498caf5c25",
         "extractRoot": "ffmpeg-n8.1.2-21-gce3c09c101-winarm64-gpl-shared-8.1",
         "licenseFile": "LICENSE.txt",
         "nativePaths": [

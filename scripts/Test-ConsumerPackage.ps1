@@ -177,6 +177,85 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw 'Explicit-RID published consumer smoke test failed.'
     }
+
+    # Source copy tests
+    $sourceCopyTestPath = Join-Path -Path $workPath -ChildPath 'source-copy-test'
+    $expectedTarballPattern = "ffmpeg-*-src.tar.gz"
+
+    # Test 1: CopyFFmpegSource=false (default) - tarball should NOT be copied
+    $disabledSourceCopyPath = Join-Path -Path $sourceCopyTestPath -ChildPath 'disabled'
+    $disabledOutputPath = Join-Path -Path $disabledSourceCopyPath -ChildPath 'output'
+    $disabledObjPath = Join-Path -Path $disabledSourceCopyPath -ChildPath 'obj'
+    $disabledProperties = $commonProperties + @(
+        "-p:BaseOutputPath=$disabledOutputPath/",
+        "-p:BaseIntermediateOutputPath=$disabledObjPath/",
+        "-p:CopyFFmpegSource=false"
+    )
+    $restoreArguments = @('restore', $projectPath, '--configfile', $nugetConfigPath, '--no-cache') + $disabledProperties
+    & dotnet @restoreArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Disabled source copy restore failed.'
+    }
+    $buildArguments = @('build', $projectPath, '-c', 'Release', '--no-restore') + $disabledProperties
+    & dotnet @buildArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Disabled source copy build failed.'
+    }
+    $disabledTarballs = Get-ChildItem -Path $disabledOutputPath -Filter $expectedTarballPattern -Recurse -File -ErrorAction SilentlyContinue
+    if ($disabledTarballs.Count -gt 0) {
+        throw "Source tarball was copied when CopyFFmpegSource=false: $($disabledTarballs.FullName -join ', ')."
+    }
+
+    # Test 2: CopyFFmpegSource=true - tarball should be copied to default output
+    $enabledSourceCopyPath = Join-Path -Path $sourceCopyTestPath -ChildPath 'enabled'
+    $enabledOutputPath = Join-Path -Path $enabledSourceCopyPath -ChildPath 'output'
+    $enabledObjPath = Join-Path -Path $enabledSourceCopyPath -ChildPath 'obj'
+    $enabledProperties = $commonProperties + @(
+        "-p:BaseOutputPath=$enabledOutputPath/",
+        "-p:BaseIntermediateOutputPath=$enabledObjPath/",
+        "-p:CopyFFmpegSource=true"
+    )
+    $restoreArguments = @('restore', $projectPath, '--configfile', $nugetConfigPath, '--no-cache') + $enabledProperties
+    & dotnet @restoreArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Enabled source copy restore failed.'
+    }
+    $buildArguments = @('build', $projectPath, '-c', 'Release', '--no-restore') + $enabledProperties
+    & dotnet @buildArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Enabled source copy build failed.'
+    }
+    $expectedSourceOutputDir = Join-Path -Path $enabledOutputPath -ChildPath 'ffmpeg-src'
+    $enabledTarballs = Get-ChildItem -LiteralPath $expectedSourceOutputDir -Filter $expectedTarballPattern -File -ErrorAction SilentlyContinue
+    if ($enabledTarballs.Count -ne 1) {
+        throw "Expected exactly one source tarball in '$expectedSourceOutputDir' with CopyFFmpegSource=true, found $($enabledTarballs.Count)."
+    }
+
+    # Test 3: CopyFFmpegSource=true with custom FFmpegSourceOutputDir
+    $customSourceCopyPath = Join-Path -Path $sourceCopyTestPath -ChildPath 'custom-dir'
+    $customOutputPath = Join-Path -Path $customSourceCopyPath -ChildPath 'output'
+    $customObjPath = Join-Path -Path $customSourceCopyPath -ChildPath 'obj'
+    $customSourceDir = Join-Path -Path $customSourceCopyPath -ChildPath 'custom-ffmpeg-src'
+    $customProperties = $commonProperties + @(
+        "-p:BaseOutputPath=$customOutputPath/",
+        "-p:BaseIntermediateOutputPath=$customObjPath/",
+        "-p:CopyFFmpegSource=true",
+        "-p:FFmpegSourceOutputDir=$customSourceDir"
+    )
+    $restoreArguments = @('restore', $projectPath, '--configfile', $nugetConfigPath, '--no-cache') + $customProperties
+    & dotnet @restoreArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Custom source dir restore failed.'
+    }
+    $buildArguments = @('build', $projectPath, '-c', 'Release', '--no-restore') + $customProperties
+    & dotnet @buildArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Custom source dir build failed.'
+    }
+    $customTarballs = Get-ChildItem -LiteralPath $customSourceDir -Filter $expectedTarballPattern -File -ErrorAction SilentlyContinue
+    if ($customTarballs.Count -ne 1) {
+        throw "Expected exactly one source tarball in custom dir '$customSourceDir', found $($customTarballs.Count)."
+    }
 } finally {
     $env:NUGET_PACKAGES = $previousNuGetPackages
     if (Test-Path -LiteralPath $workPath) {

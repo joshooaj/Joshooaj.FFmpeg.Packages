@@ -356,6 +356,24 @@ foreach ($packageId in ($projectById.Keys | Sort-Object)) {
             Add-Finding -Finding $findings -Severity Error -PackageId $packageId -Message "Entry package unexpectedly contains runtime payloads for '$($runtimeRoots -join ', ')'."
         }
 
+        if ($packageId -eq 'Joshooaj.FFmpeg.LGPL' -or $packageId -eq 'Joshooaj.FFmpeg.GPL') {
+            $sourceTarballEntries = @($entryNames | Where-Object { $_ -match '^buildTransitive/ffmpeg-[\d.]+-[0-9a-f]+-src\.tar\.gz$' })
+            if ($sourceTarballEntries.Count -eq 0) {
+                Add-Finding -Finding $findings -Severity Error -PackageId $packageId -Message 'Missing FFmpeg source tarball at buildTransitive/ffmpeg-*-src.tar.gz.'
+            } elseif ($sourceTarballEntries.Count -gt 1) {
+                Add-Finding -Finding $findings -Severity Error -PackageId $packageId -Message "Multiple FFmpeg source tarballs found: $($sourceTarballEntries -join ', ')."
+            } else {
+                $sourceTarballName = [System.IO.Path]::GetFileName($sourceTarballEntries[0])
+                $manifestPath = Join-Path $repositoryRoot 'assets/sources.json'
+                $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+                $shortCommit = $manifest.ffmpeg.commit.Substring(0, 7)
+                $expectedTarballName = "ffmpeg-$($manifest.version)-$shortCommit-src.tar.gz"
+                if ($sourceTarballName -ne $expectedTarballName) {
+                    Add-Finding -Finding $findings -Severity Error -PackageId $packageId -Message "Source tarball name is '$sourceTarballName'; expected '$expectedTarballName'."
+                }
+            }
+        }
+
         $packageErrors = @($findings | Where-Object { $_.Severity -eq 'Error' -and $_.Package -eq $packageId }).Count - $packageErrorsBefore
         $packageWarnings = @($findings | Where-Object { $_.Severity -eq 'Warning' -and $_.Package -eq $packageId }).Count - $packageWarningsBefore
         $result = if ($packageErrors -gt 0) { 'FAIL' } elseif ($packageWarnings -gt 0) { 'WARN' } else { 'PASS' }
